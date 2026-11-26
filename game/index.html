@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kestrel Ridge · Island Air Service</title>
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<canvas id="view" aria-label="Kestrel Ridge flight view"></canvas>
+<canvas id="hud" aria-hidden="true"></canvas>
+
+<section id="title-screen" class="screen" hidden>
+  <header class="brand">
+    <div class="brand-mark" aria-hidden="true">
+      <svg viewBox="0 0 64 64" width="64" height="64"><path d="M4 36 L30 30 L36 12 L42 30 L60 34 L42 38 L38 54 L33 40 L8 42 Z" fill="#ffb347"/><circle cx="36" cy="33" r="3" fill="#13283a"/></svg>
+    </div>
+    <div>
+      <h1>KESTREL RIDGE</h1>
+      <p class="tagline">Island Air Service · fly the K-2 across the archipelago</p>
+    </div>
+  </header>
+  <div id="mission-board" class="mission-board"></div>
+  <footer class="controls-help">
+    <span><kbd>W</kbd><kbd>S</kbd> pitch</span>
+    <span><kbd>A</kbd><kbd>D</kbd> roll</span>
+    <span><kbd>Q</kbd><kbd>E</kbd> rudder</span>
+    <span><kbd>R</kbd><kbd>F</kbd> / wheel throttle</span>
+    <span><kbd>X</kbd><kbd>Z</kbd> flaps</span>
+    <span><kbd>G</kbd> gear</span>
+    <span><kbd>B</kbd> brakes</span>
+    <span><kbd>C</kbd> cockpit / chase</span>
+    <span>click the view: mouse yoke</span>
+    <span><kbd>P</kbd> pause</span>
+  </footer>
+</section>
+
+<section id="pause-screen" class="screen dialog" hidden>
+  <h2>Paused</h2>
+  <p id="pause-mission"></p>
+  <div class="buttons">
+    <button id="resume-button" type="button">Resume</button>
+    <button id="restart-button" type="button">Restart sortie</button>
+    <button id="board-button" type="button">Mission board</button>
+  </div>
+</section>
+
+<section id="debrief-screen" class="screen dialog" hidden>
+  <p class="debrief-kicker" id="debrief-mission"></p>
+  <h2 id="debrief-title"></h2>
+  <ul id="debrief-lines"></ul>
+  <div class="debrief-score">
+    <div id="debrief-medal" class="medal"></div>
+    <div>
+      <div class="score-label">Score</div>
+      <div id="debrief-points" class="score-value"></div>
+      <div id="debrief-best" class="score-best"></div>
+    </div>
+  </div>
+  <div class="buttons">
+    <button id="retry-button" type="button">Fly again</button>
+    <button id="debrief-board-button" type="button">Mission board</button>
+  </div>
+</section>
+
+<p id="status" role="status" aria-live="polite"></p>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>

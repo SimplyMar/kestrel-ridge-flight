@@ -1,0 +1,6 @@
+[
+  { "name": "1-ridge-run.jpg", "query": "?shot=ring&seed=1" },
+  { "name": "2-final-approach.jpg", "query": "?shot=approach&seed=1" },
+  { "name": "3-mission-board.jpg", "query": "?shot=title&seed=1" },
+  { "name": "4-debrief.jpg", "query": "?shot=debrief&seed=1" }
+]

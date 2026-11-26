@@ -1,0 +1,55 @@
+/* Kestrel Ridge: layout of the 3D view, the HUD overlay and the menu screens. */
+:root {
+  --ink: #eaf2f4;
+  --amber: #ffb347;
+  --deep: rgba(8, 20, 30, 0.86);
+  --line: rgba(255, 179, 71, 0.45);
+  font-family: system-ui, "Segoe UI", Roboto, sans-serif;
+}
+
+html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1620; color: var(--ink); }
+#view, #hud { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+#hud { pointer-events: none; }
+#status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+.screen { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; z-index: 2; }
+.screen[hidden] { display: none; }
+
+#title-screen { justify-content: space-between; padding: 34px 40px 22px; box-sizing: border-box; background: linear-gradient(180deg, rgba(6, 18, 30, 0.72) 0%, rgba(6, 18, 30, 0) 34%, rgba(6, 18, 30, 0) 52%, rgba(6, 18, 30, 0.85) 100%); }
+.brand { display: flex; align-items: center; gap: 18px; align-self: flex-start; }
+.brand h1 { margin: 0; font-size: 54px; letter-spacing: 0.14em; font-weight: 900; color: #fff7ea; text-shadow: 0 3px 18px rgba(0, 0, 0, 0.55); }
+.brand .tagline { margin: 4px 0 0; font-size: 18px; color: var(--amber); letter-spacing: 0.04em; }
+
+.mission-board { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; width: 100%; max-width: 1240px; }
+.mission-card { text-align: left; background: var(--deep); border: 1px solid var(--line); border-radius: 10px; padding: 14px 14px 12px; color: var(--ink); cursor: pointer; font: inherit; display: flex; flex-direction: column; gap: 6px; transition: transform 0.12s, border-color 0.12s; }
+.mission-card:hover, .mission-card:focus-visible { transform: translateY(-3px); border-color: var(--amber); outline: none; }
+.mission-card h3 { margin: 0; font-size: 19px; color: #fff3df; }
+.mission-card .tag { font-size: 12px; color: var(--amber); font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; }
+.mission-card .summary { font-size: 13px; line-height: 1.38; color: #c9d8de; }
+.mission-card .meta { margin-top: auto; display: flex; justify-content: space-between; font-size: 12px; color: #9fb4bd; }
+.mission-card .stars { color: var(--amber); letter-spacing: 2px; }
+
+.controls-help { display: flex; flex-wrap: wrap; gap: 8px 18px; justify-content: center; font-size: 13px; color: #c9d8de; }
+kbd { display: inline-block; min-width: 18px; padding: 1px 5px; margin-right: 3px; border: 1px solid #6d7f88; border-bottom-width: 2px; border-radius: 4px; background: #13232e; color: #fff; font: 700 12px ui-monospace, monospace; text-align: center; }
+
+.dialog { justify-content: center; background: rgba(4, 10, 16, 0.45); }
+.dialog > * { max-width: 560px; }
+.dialog h2 { margin: 0 0 10px; font-size: 40px; color: #fff3df; text-shadow: 0 2px 12px rgba(0, 0, 0, 0.6); }
+#debrief-screen { align-items: flex-start; padding-left: 7vw; background: linear-gradient(90deg, rgba(4, 12, 20, 0.82) 0%, rgba(4, 12, 20, 0.55) 45%, rgba(4, 12, 20, 0) 70%); }
+.debrief-kicker { margin: 0 0 4px; color: var(--amber); font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; }
+#debrief-lines { list-style: none; padding: 16px 22px; margin: 0 0 16px; background: var(--deep); border: 1px solid var(--line); border-radius: 10px; min-width: 460px; font-size: 17px; line-height: 1.7; }
+#debrief-lines li::before { content: "▸ "; color: var(--amber); }
+.debrief-score { display: flex; align-items: center; gap: 22px; margin-bottom: 18px; }
+.medal { width: 78px; height: 78px; border-radius: 50%; display: grid; place-items: center; font-weight: 900; font-size: 15px; color: #1a1208; box-shadow: 0 0 24px rgba(255, 190, 80, 0.5), inset 0 -6px 0 rgba(0, 0, 0, 0.2); }
+.medal.gold { background: radial-gradient(circle at 35% 30%, #fff1b0, #e7b22c 60%, #a8770e); }
+.medal.silver { background: radial-gradient(circle at 35% 30%, #ffffff, #c4ccd4 60%, #7d8690); }
+.medal.bronze { background: radial-gradient(circle at 35% 30%, #ffd2a8, #c27a3e 60%, #7d461c); }
+.medal.none { background: #2a3740; color: #9fb4bd; box-shadow: none; }
+.score-label { font-size: 13px; color: #9fb4bd; text-transform: uppercase; letter-spacing: 0.1em; }
+.score-value { font-size: 44px; font-weight: 900; color: #fff3df; line-height: 1; }
+.score-best { font-size: 13px; color: var(--amber); margin-top: 4px; }
+
+.buttons { display: flex; gap: 12px; }
+.buttons button { font: 700 16px system-ui, sans-serif; padding: 11px 22px; border-radius: 8px; border: 1px solid var(--amber); background: #1c2a34; color: #fff3df; cursor: pointer; }
+.buttons button:first-child { background: var(--amber); color: #1a1208; }
+.buttons button:hover { filter: brightness(1.15); }
