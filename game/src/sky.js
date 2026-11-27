@@ -31,6 +31,19 @@ void main() {
   gl_FragColor = vec4(colour, 1.0);
 }`;
 
+/**
+ * Times of day. Each mission flies under one of them, so the archipelago reads differently from
+ * sortie to sortie while keeping one painted style: sun height and bearing (degrees), sky,
+ * horizon and fog colours, and the strength and tint of sun and sky light.
+ */
+export const SKIES = {
+  noon: { name: 'Clear noon', elevation: 50, bearing: 220, top: 0x2f6fb4, horizon: 0xbfd9ea, sun: 0xfff1cf, sunLight: 0xfff0d6, sunStrength: 2.1, sky: 0xcfe6ff, ground: 0x5a6b3a, ambient: 1.15, fogFar: 11000 },
+  golden: { name: 'Golden hour', elevation: 13, bearing: 250, top: 0x2a5b9c, horizon: 0xf2c591, sun: 0xffc27a, sunLight: 0xffc98a, sunStrength: 2.6, sky: 0xbcd4ec, ground: 0x6b5a3a, ambient: 0.95, fogFar: 10000 },
+  sunset: { name: 'Sunset', elevation: 5, bearing: 262, top: 0x3a3f7a, horizon: 0xf59a6a, sun: 0xff9850, sunLight: 0xff9d63, sunStrength: 2.3, sky: 0x9fa8d8, ground: 0x5a4636, ambient: 0.85, fogFar: 9000 },
+  morning: { name: 'Morning haze', elevation: 18, bearing: 95, top: 0x4f86c2, horizon: 0xdbe6ea, sun: 0xfff4dc, sunLight: 0xfff2dc, sunStrength: 2.0, sky: 0xd8ecff, ground: 0x5a6b3a, ambient: 1.15, fogFar: 8000 },
+  storm: { name: 'Storm dusk', elevation: 9, bearing: 240, top: 0x3a4452, horizon: 0x8f98a2, sun: 0xd9c7a8, sunLight: 0xc9c2b8, sunStrength: 1.2, sky: 0x9aa6b4, ground: 0x3d4434, ambient: 1.0, fogFar: 6500 },
+};
+
 /** Add the sky dome, fog and lights to the scene; returns the parts the game moves each frame. */
 export function createSky(scene) {
   scene.background = new THREE.Color(COLORS.skyHorizon);
@@ -64,7 +77,34 @@ export function createSky(scene) {
   scene.add(sun);
   scene.add(sun.target);
 
-  return { dome, sun };
+  const uniforms = dome.material.uniforms;
+  return {
+    dome,
+    sun,
+    current: 'noon',
+    /** Switch the whole sky, light and fog to one of SKIES. */
+    setTime(key, sea) {
+      const preset = SKIES[key] ?? SKIES.noon;
+      this.current = key in SKIES ? key : 'noon';
+      const elevation = (preset.elevation * Math.PI) / 180;
+      const bearing = (preset.bearing * Math.PI) / 180;
+      SUN_DIRECTION.set(Math.sin(bearing) * Math.cos(elevation), Math.sin(elevation), -Math.cos(bearing) * Math.cos(elevation)).normalize();
+      uniforms.topColour.value.set(preset.top);
+      uniforms.horizonColour.value.set(preset.horizon);
+      uniforms.sunColour.value.set(preset.sun);
+      scene.background.set(preset.horizon);
+      scene.fog.color.set(preset.horizon);
+      scene.fog.far = preset.fogFar;
+      scene.fog.near = preset.fogFar * 0.22;
+      sun.color.set(preset.sunLight);
+      sun.intensity = preset.sunStrength;
+      sun.position.copy(SUN_DIRECTION).multiplyScalar(1000);
+      hemisphere.color.set(preset.sky);
+      hemisphere.groundColor.set(preset.ground);
+      hemisphere.intensity = preset.ambient;
+      if (sea) sea.material.color.set(COLORS.water).lerp(new THREE.Color(preset.horizon), 0.18);
+    },
+  };
 }
 
 /** Scatter cumulus clouds: each a cluster of faceted puffs, drawn as one instanced mesh. */

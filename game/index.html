@@ -11,27 +11,37 @@
 <canvas id="hud" aria-hidden="true"></canvas>
 
 <section id="title-screen" class="screen" hidden>
-  <header class="brand">
-    <div class="brand-mark" aria-hidden="true">
-      <svg viewBox="0 0 64 64" width="64" height="64"><path d="M4 36 L30 30 L36 12 L42 30 L60 34 L42 38 L38 54 L33 40 L8 42 Z" fill="#ffb347"/><circle cx="36" cy="33" r="3" fill="#13283a"/></svg>
+  <header class="topbar">
+    <div class="brand">
+      <svg class="brand-mark" viewBox="0 0 64 64" width="58" height="58" aria-hidden="true"><circle cx="32" cy="32" r="30" fill="#13283a" stroke="#ffb347" stroke-width="3"/><path d="M8 36 L30 31 L35 14 L40 31 L57 34 L40 37 L37 52 L33 39 L11 41 Z" fill="#ffb347"/></svg>
+      <div>
+        <h1>KESTREL RIDGE</h1>
+        <p class="tagline">Island Air Service · bush flying the K-2 across the Kestrel archipelago</p>
+      </div>
     </div>
-    <div>
-      <h1>KESTREL RIDGE</h1>
-      <p class="tagline">Island Air Service · fly the K-2 across the archipelago</p>
+    <div class="wallet">
+      <div class="chip"><span>Credits</span><b id="wallet-credits">0</b></div>
+      <div class="chip"><span>Medals</span><b id="wallet-medals">0</b></div>
+      <div class="chip"><span>Flights</span><b id="wallet-flights">0</b></div>
     </div>
   </header>
-  <div id="mission-board" class="mission-board"></div>
-  <footer class="controls-help">
-    <span><kbd>W</kbd><kbd>S</kbd> pitch</span>
-    <span><kbd>A</kbd><kbd>D</kbd> roll</span>
-    <span><kbd>Q</kbd><kbd>E</kbd> rudder</span>
-    <span><kbd>R</kbd><kbd>F</kbd> / wheel throttle</span>
-    <span><kbd>X</kbd><kbd>Z</kbd> flaps</span>
-    <span><kbd>G</kbd> gear</span>
-    <span><kbd>B</kbd> brakes</span>
-    <span><kbd>C</kbd> cockpit / chase</span>
-    <span>click the view: mouse yoke</span>
-    <span><kbd>P</kbd> pause</span>
+  <main class="dispatch">
+    <section class="card map-card">
+      <h2>Route chart <span id="route-caption"></span></h2>
+      <canvas id="route-map" width="500" height="286"></canvas>
+    </section>
+    <section class="card contracts-card">
+      <h2>Contracts <span>click to brief · Fly to go</span></h2>
+      <div id="contract-list"></div>
+    </section>
+  </main>
+  <section class="card hangar-card">
+    <h2>Hangar refits <span id="hangar-note">spend credits, change how the K-2 flies</span></h2>
+    <div id="refit-list"></div>
+  </section>
+  <footer class="board-footer">
+    <span id="content-counts"></span>
+    <span class="keys"><kbd>WS</kbd> pitch <kbd>AD</kbd> roll <kbd>QE</kbd> rudder <kbd>RF</kbd> throttle <kbd>XZ</kbd> flaps <kbd>G</kbd> gear <kbd>B</kbd> brake <kbd>C</kbd> view <kbd>T</kbd> smoke · mouse yoke</span>
   </footer>
 </section>
 
@@ -41,26 +51,29 @@
   <div class="buttons">
     <button id="resume-button" type="button">Resume</button>
     <button id="restart-button" type="button">Restart sortie</button>
-    <button id="board-button" type="button">Mission board</button>
+    <button id="board-button" type="button">Dispatch board</button>
   </div>
 </section>
 
-<section id="debrief-screen" class="screen dialog" hidden>
-  <p class="debrief-kicker" id="debrief-mission"></p>
-  <h2 id="debrief-title"></h2>
-  <ul id="debrief-lines"></ul>
-  <div class="debrief-score">
-    <div id="debrief-medal" class="medal"></div>
-    <div>
-      <div class="score-label">Score</div>
-      <div id="debrief-points" class="score-value"></div>
-      <div id="debrief-best" class="score-best"></div>
+<section id="debrief-screen" class="screen" hidden>
+  <article class="flight-log">
+    <header class="log-head">
+      <p class="log-kicker">Kestrel Air Service · Flight log</p>
+      <h2 id="debrief-title"></h2>
+      <p id="debrief-mission" class="log-client"></p>
+      <div id="debrief-stamp" class="stamp"></div>
+    </header>
+    <div id="debrief-stats" class="stat-grid"></div>
+    <div class="chart-wrap">
+      <div class="chart-title">Final approach · your height vs distance, against the 3° glide path</div>
+      <canvas id="debrief-chart" width="540" height="130"></canvas>
     </div>
-  </div>
-  <div class="buttons">
-    <button id="retry-button" type="button">Fly again</button>
-    <button id="debrief-board-button" type="button">Mission board</button>
-  </div>
+    <ul id="debrief-ledger" class="ledger"></ul>
+    <div class="buttons">
+      <button id="retry-button" type="button">Fly again</button>
+      <button id="debrief-board-button" type="button">Dispatch board</button>
+    </div>
+  </article>
 </section>
 
 <p id="status" role="status" aria-live="polite"></p>

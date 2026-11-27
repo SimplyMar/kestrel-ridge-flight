@@ -11,20 +11,44 @@ vendored, and every sound is synthesised in Web Audio.
 
 ![Ridge Run, chase view](screenshots/1-ridge-run.jpg)
 
-## Missions
+## Contracts
 
-| Mission | Goal | Pressure |
-| --- | --- | --- |
-| Ridge Run | 13 rings over the northern saddle and through the twin-peak valley, then land back at Kestrel Field | Clock, plus 10 s for each missed ring |
-| Island Mail | Carry the mail from Gull Point across the strait to Kestrel Field | 20 L of fuel into a 9 m/s headwind |
-| Ridge Patrol | Overfly four survey beacons, then land on the dirt strip at Pine Hollow, 330 m up in the hills | Short unpaved strip, gusts near the slopes |
-| Deadstick | The engine quits at 560 m over the open sea | No power: glide to any runway |
-| Free Flight | Explore | None |
+You pick work from the Kestrel Air Service dispatch board. Each contract has a client, a fee, a
+par time and its own time of day.
+
+| Contract | Client | Goal | Pressure | Sky |
+| --- | --- | --- | --- | --- |
+| Ridge Run | Marshal Teo Varga, Kestrel Air Rally | 13 gates over the northern saddle and through the twin-peak valley, then a full stop at Kestrel Field | Par 6:30, +10 s for each missed gate | Golden hour |
+| Island Mail | Postmistress Ada Lund, Gull Point Post | Carry the mail from Gull Point across the strait to Kestrel Field | 20 L of fuel into a 9 m/s headwind | Sunset |
+| Ridge Patrol | Ranger Tomas Brell, Fire Watch | Low passes over four survey masts, then the dirt strip at Pine Hollow, 330 m up | Short unpaved strip, gusts near the slopes | Morning haze |
+| Deadstick | Captain Ines Kell, check ride | The engine quits at 560 m over the open sea, nose away from land | No power: glide to any runway | Storm dusk |
+| Free Flight | Day off | Explore the islands | None | Clear noon |
+
+In flight, the HUD carries the contract card with a live objective checklist and the clock
+against par. Dispatch, the clients and the tower make radio calls as the sortie unfolds.
 
 Every landing is graded on sink rate, centreline offset and touchdown point (Butter, Smooth,
 Firm or Hard). Crashes say what happened: wingtip strike, gear collapse, belly landing, flying
-into a hillside, ditching, or structural failure from over-g. Scores earn gold, silver or bronze,
-and your best score for each mission is kept.
+into a hillside, ditching, or structural failure from over-g.
+
+The **flight log** closes each sortie with:
+- a grade stamp (S to D) and its medal
+- stat tiles
+- a chart of the approach you actually flew against the 3° glide path
+- a ledger of the fee, grade bonus, under-par bonus and repair costs
+
+## Hangar
+
+Credits buy refits, and each refit changes the real flight numbers:
+
+| Refit | Effect |
+| --- | --- |
+| Long-range tank | +30% fuel |
+| Fine-pitch prop | +12% thrust |
+| Slotted flaps | More flap lift, so slower approaches |
+| Tundra tyres | No damage on grass and dirt |
+| Reinforced spar | g limit raised from 6.5 to 8 |
+| Airshow smoke | Smoke trail, toggle with T |
 
 ## Flying
 
@@ -49,6 +73,7 @@ and your best score for each mission is kept.
 | Click the view | Mouse yoke (Esc releases it) |
 | P or Esc | Pause |
 | M | Sound on / off |
+| T | Airshow smoke (after the refit) |
 
 ## Run it
 
@@ -67,11 +92,15 @@ network requests.
 - `game/src/scenery.js`, `sky.js`: runways, PAPI, buildings, trees, villages, lighthouse,
   beacons, sky and clouds.
 - `game/src/aircraft-model.js`: the K-2 model with moving controls, gear and propeller.
-- `game/src/missions.js`, `rings.js`: the missions, ring courses and markers.
+- `game/src/missions.js`, `rings.js`: the contracts, rally gates and markers.
+- `game/src/hangar.js`: credits and refits. `routemap.js`: the dispatch chart.
+- `game/src/autopilot.js`, `recorder.js`: an autopilot that flies the real model (for screenshots
+  and tests) and the flight recorder behind the approach chart.
 - `game/src/hud.js`, `instruments.js`: the HUD, minimap and the backlit panel gauges.
 - `game/src/camera-rig.js`, `input.js`, `audio.js`, `effects.js`, `screens.js`: cameras,
   controls, synthesised sound, particles and menus.
-- `game/src/shots.js`: the screenshot scenes behind `?shot=ring|approach|title|debrief`.
+- `game/src/shots.js`: the screenshot scenes behind `?shot=ring|approach|title|debrief`. Each
+  one lets the autopilot fly the real simulation to the moment shown.
 - `main.ts`: the make.fun hand-in program. It copies `game/` and `screenshots/` and writes the
   dossier.
 - `tools/`: development aids (headless capture, smoke test, flight-model test, map preview).

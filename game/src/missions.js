@@ -1,16 +1,18 @@
-// The sorties. Each mission has its own goal and pressure: Ridge Run is a timed ring course
-// through the mountains and home; Island Mail is a fuel-limited cross-water delivery into a
-// headwind; Ridge Patrol surveys four beacons and ends on a short dirt strip high in the hills;
-// Deadstick starts with a dead engine over the sea and asks for a glide to any runway; Free
-// Flight has no goal at all. A mission reads the flight each step, reports its progress lines
-// for the HUD, points the HUD at its next target and decides how the sortie ends.
+// The Kestrel Air Service contracts. Each has a client, a fee, a par time, its own sky and its
+// own pressure. Ridge Run is a timed ring rally through the mountains and home. Island Mail
+// crosses the strait into a headwind on 20 litres. Ridge Patrol surveys four beacons and ends on
+// a short dirt strip high in the hills. Deadstick starts with a dead engine over the sea. Free
+// Flight has no goal. A running contract reads the flight each step, keeps its objective
+// checklist and radio calls for the HUD, points the HUD at the next target, and writes the flight
+// log when the sortie ends: grade, stats, and a ledger of the credits earned.
 import * as THREE from '../vendor/three.module.min.js';
 import { AIRCRAFT, LANDING } from './config.js';
-import { AIRFIELDS, BEACONS, headingVector, runwayAt, runwayLocal, runwayThreshold } from './places.js';
+import { contractFuel } from './hangar.js';
+import { AIRFIELDS, BEACONS, runwayAt, runwayLocal, runwayThreshold } from './places.js';
 import { createMarkerColumn, createRingCourse, crossedRing, passedRing } from './rings.js';
 
 const airfield = (id) => AIRFIELDS.find((a) => a.id === id);
-const clock = (seconds) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
+export const clock = (seconds) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
 
 /** Touchdown grade from sink rate, centreline offset and where on the runway it happened. */
 export function gradeLanding(touchdown, target) {
@@ -25,6 +27,17 @@ export function gradeLanding(touchdown, target) {
     label += touchdown.along < 60 ? ', short' : ', long';
   }
   return { label, points: Math.max(0, points) };
+}
+
+/** Letter grade and medal for a score against the contract's par score. */
+export function gradeScore(score, parScore, complete) {
+  if (!complete) return { letter: 'F', medal: 'none' };
+  const ratio = score / parScore;
+  if (ratio >= 1.12) return { letter: 'S', medal: 'gold' };
+  if (ratio >= 1) return { letter: 'A', medal: 'gold' };
+  if (ratio >= 0.82) return { letter: 'B', medal: 'silver' };
+  if (ratio >= 0.62) return { letter: 'C', medal: 'bronze' };
+  return { letter: 'D', medal: 'none' };
 }
 
 /** Plan the Ridge Run hoops along its waypoints, high enough to clear the ground around each. */
@@ -69,57 +82,90 @@ function landingOutcome(state, targetId) {
   return 'off-field';
 }
 
-/** The definitions shown on the mission board. */
+/** The contracts on the dispatch board. */
 export const MISSIONS = [
   {
     id: 'ridge-run',
     title: 'Ridge Run',
-    tag: 'Ring course · timed',
-    summary: 'Take off from Kestrel Field, thread 13 rings over the northern saddle and through the twin-peak valley, then land back home. Missed rings cost 10 s.',
+    client: 'Marshal Teo Varga · Kestrel Air Rally',
+    tag: 'Ring rally · timed',
+    summary: '13 gates over the northern saddle and through the twin-peak valley, then a full-stop landing at Kestrel Field. A missed gate costs 10 s.',
     difficulty: 2,
+    pay: 450,
+    par: 390,
+    parScore: 4000,
+    sky: 'golden',
+    route: 'rings',
   },
   {
     id: 'island-mail',
     title: 'Island Mail',
-    tag: 'Delivery · 20 L fuel · headwind',
-    summary: 'Fly the island mail from Gull Point across the strait to Kestrel Field into a 9 m/s south-westerly. Only 20 litres in the tank: manage the throttle and the descent.',
+    client: 'Postmistress Ada Lund · Gull Point Post',
+    tag: 'Delivery · 20 L · headwind',
+    summary: 'Forty letters and a crate of seedlings from Gull Point to Kestrel Field, across the strait into a 9 m/s south-westerly with 20 litres in the tank.',
     difficulty: 2,
+    pay: 380,
+    par: 230,
+    parScore: 3700,
+    sky: 'sunset',
+    route: ['gull', 'kestrel'],
   },
   {
     id: 'ridge-patrol',
     title: 'Ridge Patrol',
-    tag: 'Survey · 4 beacons · mountain strip',
-    summary: 'Overfly the four survey beacons below 250 m above each mast in any order, then land on the 620 m dirt strip at Pine Hollow, 330 m up in the hills.',
+    client: 'Ranger Tomas Brell · Fire Watch',
+    tag: 'Survey · 4 masts · dirt strip',
+    summary: 'Low passes over four survey masts, under 250 m above each, then land on the 620 m dirt strip at Pine Hollow, 330 m up in the hills.',
     difficulty: 3,
+    pay: 520,
+    par: 430,
+    parScore: 4000,
+    sky: 'morning',
+    route: 'beacons',
   },
   {
     id: 'deadstick',
     title: 'Deadstick',
-    tag: 'Glide · engine failure',
-    summary: 'Your engine quits at 560 m over the open sea, heading away from land. No power, no second try: trade height for distance and glide to any runway in one piece.',
+    client: 'Captain Ines Kell · check ride',
+    tag: 'Glide · engine failure · storm',
+    summary: 'The engine quits at 560 m over the open sea, nose away from land, with a storm coming in. Trade height for distance and glide to any runway.',
     difficulty: 3,
+    pay: 300,
+    par: 0,
+    parScore: 4600,
+    sky: 'storm',
+    route: ['sea', 'kestrel'],
   },
   {
     id: 'free-flight',
     title: 'Free Flight',
+    client: 'Day off · no client',
     tag: 'Explore · full tanks',
-    summary: 'No clock and no goal. Tour the archipelago, practise landings on all three strips and find the lighthouse.',
+    summary: 'No clock and no fee. Tour the archipelago, practise landings on all three strips and find the Gull Point lighthouse.',
     difficulty: 1,
+    pay: 0,
+    par: 0,
+    parScore: Infinity,
+    sky: 'noon',
+    route: null,
   },
 ];
 
+/** The deadstick start point, shared by the contract and the dispatch map. */
+export const DEADSTICK_START = { x: -6200, y: 560, z: -300, heading: 300 };
+
 /**
- * Start a mission: places the aircraft, sets fuel and wind, builds its markers and returns the
- * running mission. `place(airfield, onRunway)` and `placeAir(...)` come from the game.
+ * Start a contract: places the aircraft, sets fuel and wind, builds its markers and returns the
+ * running mission. `game` supplies the scene, height field, aircraft state, hangar and placement.
  */
 export function startMission(id, game) {
-  const { scene, field, state } = game;
+  const { scene, field, state, hangar } = game;
   const definition = MISSIONS.find((m) => m.id === id) ?? MISSIONS[0];
   const wind = new THREE.Vector3();
   const disposers = [];
+  const radioQueue = [];
   let elapsed = 0;
   let outcome = null;
-  const extra = { score: 0, lines: [] };
 
   const mission = {
     id: definition.id,
@@ -127,31 +173,66 @@ export function startMission(id, game) {
     definition,
     wind,
     target: null,
+    radio: null,
     elapsed: () => elapsed,
     outcome: () => outcome,
-    status: () => [],
+    objectives: () => [],
+    progress: () => '',
     step: () => {},
     dispose() {
       for (const dispose of disposers) dispose();
     },
-    extra,
   };
 
-  /** Finish the sortie once, with a result, a score and the debrief lines. */
-  const finish = (result, title, lines, score) => {
+  /** Queue a radio call: shown on the HUD from `at` seconds into the sortie. */
+  const radio = (from, text, at = elapsed) => radioQueue.push({ from, text, at });
+  const updateRadio = () => {
+    while (radioQueue.length && radioQueue[0].at <= elapsed) {
+      const call = radioQueue.shift();
+      mission.radio = { from: call.from, text: call.text, since: elapsed };
+    }
+    if (mission.radio && elapsed - mission.radio.since > 9 && !mission.radio.pinned) mission.radio = null;
+  };
+
+  /** Close the sortie once with its flight log: stats, grade, medal and the credits ledger. */
+  const finish = (result, title, reasons, score, stats = []) => {
     if (outcome) return;
-    outcome = { result, title, lines, score: Math.max(0, Math.round(score)), time: elapsed };
+    const complete = result === 'complete';
+    const rounded = Math.max(0, Math.round(score));
+    const grade = gradeScore(rounded, definition.parScore, complete);
+    const ledger = [];
+    if (complete && definition.pay > 0) {
+      ledger.push({ label: `Fee · ${definition.client.split(' · ')[0]}`, amount: definition.pay });
+      const bonus = { S: 0.6, A: 0.4, B: 0.2, C: 0.1 }[grade.letter] ?? 0;
+      if (bonus > 0) ledger.push({ label: `Grade ${grade.letter} bonus`, amount: Math.round(definition.pay * bonus) });
+      if (definition.par && elapsed < definition.par) ledger.push({ label: 'Under par', amount: Math.round((definition.par - elapsed) * 2) });
+    }
+    if (state.damage > 0.01) ledger.push({ label: 'Hangar repairs', amount: -Math.round(state.damage * 400) });
+    const credits = ledger.reduce((sum, item) => sum + item.amount, 0);
+    outcome = { result, title, reasons, score: rounded, time: elapsed, par: definition.par, grade: grade.letter, medal: grade.medal, stats, ledger, credits, touchdown: state.lastTouchdown };
   };
 
   const crashCheck = () => {
-    if (state.crashed) finish('failed', 'Crashed', [state.crashReason], 0);
+    if (state.crashed) finish('failed', 'Crashed', [state.crashReason], 0, [{ label: 'Cause', value: state.crashReason }]);
     return state.crashed;
+  };
+
+  const touchdownStats = (targetId) => {
+    const touchdown = state.lastTouchdown;
+    const grade = gradeLanding(touchdown, targetId);
+    return {
+      grade,
+      stats: [
+        { label: 'Touchdown', value: touchdown ? `${touchdown.sink.toFixed(1)} m/s` : '-', note: grade.label },
+        { label: 'Centreline', value: touchdown && touchdown.centreline !== null ? `${touchdown.centreline.toFixed(1)} m` : '-', note: 'off centre' },
+      ],
+    };
   };
 
   if (id === 'ridge-run') {
     const home = airfield('kestrel');
     game.lineUp(home);
-    state.fuel = AIRCRAFT.fuelCapacity * 0.6;
+    state.fuel = contractFuel(hangar, 66);
     const rings = planRidgeRun(field);
     const course = createRingCourse(scene, rings);
     disposers.push(() => course.dispose());
@@ -159,35 +240,40 @@ export function startMission(id, game) {
     let missed = 0;
     mission.rings = rings;
     mission.course = course;
-    /** Jump the course forward (used to stage screenshots): hoops before `index` count as cleared. */
+    radio('TEO · RALLY', 'Thirteen gates. The clock starts when the brakes come off.', 0.5);
+    /** Jump the course forward (used to stage screenshots): gates before `index` count as cleared. */
     mission.skipTo = (index, seconds) => {
       for (let ring = 0; ring < index; ring += 1) course.meshes[ring].state = 'cleared';
       next = index;
       elapsed = seconds;
     };
-    mission.status = () => [
-      next < rings.length ? `Ring ${next + 1} of ${rings.length}` : 'Course done: land at Kestrel Field',
-      `Time ${clock(elapsed)}   Missed ${missed} (+${missed * 10} s)`,
-      `Fuel ${state.fuel.toFixed(0)} L   Damage ${Math.round(state.damage * 100)}%`,
+    mission.objectives = () => [
+      { text: 'Take off from Kestrel Field', done: state.hasFlown },
+      { text: `Fly the gates  ${Math.min(next, rings.length)}/${rings.length}`, done: next >= rings.length },
+      { text: 'Full stop on runway 09/27', done: outcome?.result === 'complete' },
     ];
+    mission.progress = () => `${clock(elapsed)} / par ${clock(definition.par)}${missed ? `  +${missed * 10}s` : ''}`;
     mission.step = (from, dt, time, events, effects, audio, hud) => {
       elapsed += dt;
+      updateRadio();
       course.update(time, next);
       if (crashCheck()) return;
       if (next < rings.length) {
         const ring = rings[next];
-        mission.target = { x: ring.x, y: ring.y, z: ring.z, label: `Ring ${next + 1}` };
+        mission.target = { x: ring.x, y: ring.y, z: ring.z, label: `Gate ${next + 1}` };
         if (crossedRing(ring, from, state.position)) {
           course.meshes[next].state = 'cleared';
           effects.ringBurst(new THREE.Vector3(ring.x, ring.y, ring.z));
           audio.ring();
           next += 1;
-          hud.say(next === rings.length ? 'Course complete: bring her home' : `Ring ${next} ✓`, '#9dffb0', 1.6);
+          hud.say(next === rings.length ? 'All gates clear' : `Gate ${next} ✓`, '#9dffb0', 1.6);
+          if (next === 6) radio('TEO · RALLY', 'Gate 7 is the valley between the twins. Stay low and fast.');
+          if (next === rings.length) radio('TEO · RALLY', 'Last gate! Bring her home to runway 09.');
         } else if (passedRing(ring, state.position)) {
           course.meshes[next].state = 'missed';
           missed += 1;
           next += 1;
-          hud.say(`Missed ring ${next}: +10 s`, '#ff5a4d', 2);
+          hud.say(`Missed gate ${next}: +10 s`, '#ff5a4d', 2);
         }
       } else {
         const threshold = runwayThreshold(home);
@@ -196,53 +282,69 @@ export function startMission(id, game) {
       const landed = landingOutcome(state, 'kestrel');
       if (landed === 'landed' && next >= rings.length) {
         const total = elapsed + missed * 10;
-        const grade = gradeLanding(state.lastTouchdown, 'kestrel');
-        finish('complete', 'Ridge Run complete', [
-          `Course time ${clock(elapsed)} + ${missed * 10} s penalties = ${clock(total)}`,
-          `Rings ${rings.length - missed} of ${rings.length}`,
-          `Landing: ${grade.label} (${state.lastTouchdown.sink.toFixed(1)} m/s)`,
-          `Damage ${Math.round(state.damage * 100)}%`,
-        ], 6000 - total * 12 + grade.points - state.damage * 1500);
+        const { grade, stats } = touchdownStats('kestrel');
+        finish('complete', 'Rally finished', [], 3000 + (definition.par - total) * 8 + grade.points + (rings.length - missed) * 20 - 260 - state.damage * 1500, [
+          { label: 'Course time', value: clock(total), note: `par ${clock(definition.par)}` },
+          { label: 'Gates', value: `${rings.length - missed}/${rings.length}`, note: missed ? `+${missed * 10} s` : 'clean' },
+          ...stats,
+          { label: 'Fuel left', value: `${state.fuel.toFixed(0)} L`, note: 'of 66' },
+          { label: 'Damage', value: `${Math.round(state.damage * 100)}%`, note: state.damage < 0.05 ? 'airframe fine' : 'repairs due' },
+        ]);
       } else if (landed && landed !== 'landed') {
         finish('failed', 'Out-landing', ['You stopped away from Kestrel Field before finishing the course.'], 0);
       } else if (landed === 'landed' && next < rings.length && elapsed > 30) {
-        finish('failed', 'Course abandoned', [`Landed with ${rings.length - next} rings still to fly.`], 0);
+        finish('failed', 'Rally abandoned', [`Landed with ${rings.length - next} gates still to fly.`], 0);
       }
     };
   } else if (id === 'island-mail') {
     const origin = airfield('gull');
     const destination = airfield('kestrel');
     game.lineUp(origin);
-    state.fuel = 20;
+    const load = contractFuel(hangar, 20);
+    state.fuel = load;
     wind.set(6.4, 0, -6.4); // from the south-west, blowing north-east: a headwind all the way
     const marker = createMarkerColumn(scene, destination.x, destination.elevation, destination.z, 60, 0xffb347);
     disposers.push(() => marker.dispose());
+    let warnedFuel = false;
+    let calledFinal = false;
+    radio('ADA · GULL POST', 'Forty letters and the seedlings for Harbourtown. Mind the fuel, love.', 0.5);
     mission.skipTo = (index, seconds) => {
       elapsed = seconds;
     };
-    mission.status = () => [
-      `Deliver to Kestrel Field (${destination.code})`,
-      `Wind 220° at 9 m/s   Time ${clock(elapsed)}`,
-      `Fuel ${state.fuel.toFixed(1)} L of 20   Range ${(estimateRange(state) / 1000).toFixed(1)} km`,
+    mission.objectives = () => [
+      { text: 'Take off from Gull Point', done: state.hasFlown },
+      { text: 'Cross the strait', done: state.position.x < 1500 },
+      { text: 'Land at Kestrel Field', done: outcome?.result === 'complete' },
     ];
+    mission.progress = () => `${clock(elapsed)} / par ${clock(definition.par)}`;
     mission.step = (from, dt, time) => {
       elapsed += dt;
+      updateRadio();
       // The light column guides you across the strait; on final it fades so the runway stays clear.
       const toField = Math.hypot(state.position.x - destination.x, state.position.z - destination.z);
       marker.setActive(toField > 1800, time);
       marker.column.visible = toField > 1300;
+      if (!warnedFuel && state.fuel < load * 0.3 && toField > 3000) {
+        warnedFuel = true;
+        radio('WREN · DISPATCH', 'You are thin on fuel. Throttle back to 60 and hold your height.');
+      }
+      if (!calledFinal && toField < 3200) {
+        calledFinal = true;
+        radio('KESTREL TOWER', 'Runway 09, wind 220 at 9, cleared to land.');
+      }
       const threshold = runwayThreshold(destination);
       mission.target = { x: threshold.x, y: destination.elevation + 5, z: threshold.z, label: 'Kestrel Field' };
       if (crashCheck()) return;
       const landed = landingOutcome(state, 'kestrel');
       if (landed === 'landed') {
-        const grade = gradeLanding(state.lastTouchdown, 'kestrel');
-        finish('complete', 'Mail delivered', [
-          `Flight time ${clock(elapsed)}`,
-          `Landing: ${grade.label} (${state.lastTouchdown.sink.toFixed(1)} m/s, ${state.lastTouchdown.centreline?.toFixed(1) ?? '-'} m off centre)`,
-          `Fuel left ${state.fuel.toFixed(1)} L`,
-          `Damage ${Math.round(state.damage * 100)}%`,
-        ], 3000 - elapsed * 6 + grade.points + state.fuel * 60 - state.damage * 1500);
+        const { grade, stats } = touchdownStats('kestrel');
+        finish('complete', 'Mail delivered', [], 2500 + (definition.par - elapsed) * 8 + grade.points + state.fuel * 40 - state.damage * 1500, [
+          { label: 'Flight time', value: clock(elapsed), note: `par ${clock(definition.par)}` },
+          ...stats,
+          { label: 'Fuel left', value: `${state.fuel.toFixed(1)} L`, note: `of ${load.toFixed(0)}` },
+          { label: 'Headwind', value: '9 m/s', note: 'from 220°' },
+          { label: 'Damage', value: `${Math.round(state.damage * 100)}%`, note: state.damage < 0.05 ? 'airframe fine' : 'repairs due' },
+        ]);
       } else if (landed === 'wrong-field' || landed === 'off-field') {
         finish('failed', 'Mail not delivered', [landed === 'off-field' ? 'You stopped away from any runway.' : 'You landed at the wrong airstrip.'], 0);
       }
@@ -251,7 +353,7 @@ export function startMission(id, game) {
     const home = airfield('kestrel');
     const strip = airfield('pine');
     game.lineUp(home);
-    state.fuel = AIRCRAFT.fuelCapacity * 0.5;
+    state.fuel = contractFuel(hangar, 55);
     wind.set(3, 0, -2);
     const surveyed = new Set();
     const markers = BEACONS.map((beacon) => {
@@ -261,13 +363,15 @@ export function startMission(id, game) {
     });
     const stripMarker = createMarkerColumn(scene, strip.x, strip.elevation, strip.z, 70, 0xffb347);
     disposers.push(() => stripMarker.dispose());
-    mission.status = () => [
-      surveyed.size < BEACONS.length ? `Beacons surveyed ${surveyed.size} of ${BEACONS.length}` : 'Survey done: land at Pine Hollow',
-      `Fly within 300 m, below mast + 250 m`,
-      `Time ${clock(elapsed)}   Fuel ${state.fuel.toFixed(0)} L`,
+    radio('TOMAS · FIRE WATCH', 'Four masts on the ridge. Low passes, under 250 m above each.', 0.5);
+    mission.objectives = () => [
+      ...BEACONS.map((beacon) => ({ text: `Survey ${beacon.name}`, done: surveyed.has(beacon.id) })),
+      { text: 'Land at Pine Hollow', done: outcome?.result === 'complete' },
     ];
+    mission.progress = () => `${clock(elapsed)} / par ${clock(definition.par)}`;
     mission.step = (from, dt, time, events, effects, audio, hud) => {
       elapsed += dt;
+      updateRadio();
       let nearest = null;
       let nearestDistance = Infinity;
       BEACONS.forEach((beacon, index) => {
@@ -281,6 +385,7 @@ export function startMission(id, game) {
           markers[index].setDone();
           audio.checkpoint();
           hud.say(`${beacon.name} surveyed`, '#9dffb0', 2);
+          if (surveyed.size === BEACONS.length) radio('TOMAS · FIRE WATCH', 'Survey is in. Pine Hollow is short and uphill: full flaps.');
         } else if (distance < nearestDistance) {
           nearest = beacon;
           nearestDistance = distance;
@@ -295,30 +400,35 @@ export function startMission(id, game) {
       if (crashCheck()) return;
       const landed = landingOutcome(state, 'pine');
       if (landed === 'landed' && surveyed.size === BEACONS.length) {
-        const grade = gradeLanding(state.lastTouchdown, 'pine');
-        finish('complete', 'Patrol complete', [
-          `Survey and landing in ${clock(elapsed)}`,
-          `Pine Hollow landing: ${grade.label} (${state.lastTouchdown.sink.toFixed(1)} m/s)`,
-          `Fuel left ${state.fuel.toFixed(0)} L   Damage ${Math.round(state.damage * 100)}%`,
-        ], 5000 - elapsed * 8 + grade.points * 1.5 - state.damage * 2000);
+        const { grade, stats } = touchdownStats('pine');
+        finish('complete', 'Patrol complete', [], 3000 + (definition.par - elapsed) * 6 + grade.points * 1.2 - state.damage * 2000, [
+          { label: 'Patrol time', value: clock(elapsed), note: `par ${clock(definition.par)}` },
+          { label: 'Masts', value: `${surveyed.size}/${BEACONS.length}`, note: 'surveyed' },
+          ...stats,
+          { label: 'Fuel left', value: `${state.fuel.toFixed(0)} L`, note: 'of 55' },
+          { label: 'Damage', value: `${Math.round(state.damage * 100)}%`, note: state.damage < 0.05 ? 'airframe fine' : 'repairs due' },
+        ]);
       } else if (landed && (landed !== 'landed' || surveyed.size < BEACONS.length) && state.time > 30) {
-        finish('failed', 'Patrol incomplete', [`Landed with ${BEACONS.length - surveyed.size} beacons unsurveyed.`], 0);
+        finish('failed', 'Patrol incomplete', [`Landed with ${BEACONS.length - surveyed.size} masts unsurveyed.`], 0);
       }
     };
   } else if (id === 'deadstick') {
-    const gull = airfield('gull');
-    game.placeAir(-6200, 560, -300, 300, 46);
+    game.placeAir(DEADSTICK_START.x, DEADSTICK_START.y, DEADSTICK_START.z, DEADSTICK_START.heading, 46);
     state.fuel = 0;
     state.throttle = 0;
     state.gearDown = false;
     state.gearPosition = 0;
-    mission.status = () => [
-      'Engine failed: glide to any runway',
-      `Best glide ~120 km/h   Height ${Math.round(state.agl)} m AGL`,
-      `Nearest: ${nearestRunway(state).name} ${(nearestRunway(state).distance / 1000).toFixed(1)} km`,
+    wind.set(2, 0, 4);
+    radio('INES · CHECK RIDE', 'Engine is gone. Best glide is 120 km/h. Pick your field now.', 0.3);
+    mission.objectives = () => [
+      { text: 'Turn back toward land', done: Math.abs(((state.heading - 90 + 540) % 360) - 180) < 60 || state.position.x > -4000 },
+      { text: 'Reach a runway', done: Boolean(runwayAt(state.position.x, state.position.z)) },
+      { text: 'Stop in one piece', done: outcome?.result === 'complete' },
     ];
+    mission.progress = () => `${Math.round(state.agl)} m to lose · ${(nearestRunway(state).distance / 1000).toFixed(1)} km`;
     mission.step = (from, dt) => {
       elapsed += dt;
+      updateRadio();
       state.fuel = 0;
       const nearest = nearestRunway(state);
       const threshold = runwayThreshold(nearest.airfield);
@@ -327,35 +437,30 @@ export function startMission(id, game) {
       if (state.onGround && state.groundSpeed < 1.5) {
         const strip = runwayAt(state.position.x, state.position.z);
         if (strip) {
-          const grade = gradeLanding(state.lastTouchdown, strip.id);
-          finish('complete', 'Deadstick landing', [
-            `Glided to ${strip.name} in ${clock(elapsed)}`,
-            `Landing: ${grade.label} (${state.lastTouchdown.sink.toFixed(1)} m/s)`,
-            `Damage ${Math.round(state.damage * 100)}%`,
-          ], 3000 + grade.points * 2 - state.damage * 2000);
+          const { grade, stats } = touchdownStats(strip.id);
+          finish('complete', 'Deadstick landing', [], 3000 + grade.points * 2 - state.damage * 2000, [
+            { label: 'Glide time', value: clock(elapsed), note: `to ${strip.code}` },
+            ...stats,
+            { label: 'Damage', value: `${Math.round(state.damage * 100)}%`, note: state.damage < 0.05 ? 'airframe fine' : 'repairs due' },
+          ]);
         } else {
-          finish('failed', 'Forced landing off-field', ['You walked away, but the K-2 is in a field.'], 400 - state.damage * 400);
+          finish('failed', 'Forced landing off-field', ['You walked away, but the K-2 is in a field.'], 0);
         }
       }
     };
-    void gull;
   } else {
     game.lineUp(airfield('kestrel'));
     state.fuel = AIRCRAFT.fuelCapacity;
-    mission.status = () => ['Explore the archipelago', `Flight time ${clock(elapsed)}`, 'Three strips: KRF · GLP · PNH'];
+    mission.objectives = () => [{ text: 'Explore the archipelago', done: false }, { text: 'Three strips: KRF · GLP · PNH', done: false }];
+    mission.progress = () => clock(elapsed);
     mission.step = (from, dt) => {
       elapsed += dt;
+      updateRadio();
       mission.target = null;
       crashCheck();
     };
   }
   return mission;
-}
-
-/** Distance the remaining fuel would fly at the current ground speed and burn. */
-function estimateRange(state) {
-  const burn = AIRCRAFT.fuelBurnIdle + (AIRCRAFT.fuelBurnFull - AIRCRAFT.fuelBurnIdle) * state.throttle;
-  return (state.fuel / burn) * Math.max(state.groundSpeed, 1);
 }
 
 /** The runway nearest the aircraft. */
@@ -367,5 +472,3 @@ function nearestRunway(state) {
   }
   return best;
 }
-
-export { clock, headingVector };

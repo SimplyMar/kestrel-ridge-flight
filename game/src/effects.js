@@ -4,7 +4,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { createRandom } from './noise.js';
 
-const POOL_SIZE = 420;
+const POOL_SIZE = 700;
 
 /** A soft round puff texture, drawn once. */
 function puffTexture() {
@@ -54,6 +54,8 @@ export function createEffects(scene, seed = 1) {
 
   const spread = (scale) => new THREE.Vector3((random() - 0.5) * scale, (random() - 0.5) * scale, (random() - 0.5) * scale);
   let smokeTimer = 0;
+  let smokeClock = 0;
+  const tail = new THREE.Vector3();
 
   return {
     /** Engine smoke behind a damaged aircraft; thicker and darker as damage grows. */
@@ -64,6 +66,14 @@ export function createEffects(scene, seed = 1) {
       smokeTimer = 0.06 - damage * 0.03;
       const shade = damage > 0.65 ? 0x2a2a2a : 0x8a8a8a;
       emit(position, velocity.clone().multiplyScalar(0.2).add(spread(2)), 2.5, 1.5, 9 + damage * 8, shade, 0xb5b5b5, 0.55, 0.8, 1.5);
+    },
+    /** Airshow smoke from the tail: dense white puffs that hang in the air and spread slowly. */
+    smoke(position, velocity, quaternion, dt) {
+      smokeClock -= dt;
+      if (smokeClock > 0) return;
+      smokeClock = 0.035;
+      tail.set(0, -0.2, 4.2).applyQuaternion(quaternion).add(position);
+      emit(tail, velocity.clone().multiplyScalar(0.08).add(spread(0.6)), 6.5, 1.6, 11, 0xffffff, 0xe9edf2, 0.82, 0.25, 0.15);
     },
     /** Two puffs of tyre smoke at the main wheels. */
     touchdown(position, sink) {

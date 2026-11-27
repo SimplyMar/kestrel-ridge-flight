@@ -26,6 +26,8 @@ export function createCameraRig(camera) {
     lookYaw: 0,
     lookPitch: 0,
     frame: { x: 0, y: 0 },
+    distanceScale: 1,
+    sideOffset: 0,
   };
 
   /** Jump straight to the resting chase position (no spring lag), e.g. at the start of a sortie. */
@@ -41,9 +43,14 @@ export function createCameraRig(camera) {
     forward.copy(BACK).applyQuaternion(state.quaternion).negate();
     const speed = state.velocity.length();
     if (speed > 8) forward.lerp(desired.copy(state.velocity).normalize(), 0.35).normalize();
-    const distance = 15 + Math.min(6, speed * 0.05);
+    const distance = (15 + Math.min(6, speed * 0.05)) * rig.distanceScale;
     outPosition.copy(state.position).addScaledVector(forward, -distance);
-    outPosition.y += 3.6;
+    outPosition.y += 3.6 * rig.distanceScale;
+    if (rig.sideOffset) {
+      // A rear-quarter view: step the camera out to one side of the flight path.
+      planeUp.set(-forward.z, 0, forward.x).normalize();
+      outPosition.addScaledVector(planeUp, rig.sideOffset);
+    }
     outLook.copy(state.position).addScaledVector(forward, 18);
     outLook.y += 1.2;
   }

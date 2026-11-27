@@ -10,7 +10,7 @@ const page = await openBrowser({ port: 8124, debugPort: 9341 });
 const out = join(root, '.tmp');
 mkdirSync(out, { recursive: true });
 const report = async (label) => {
-  const s = await page.evaluate(`(() => { const s = window.kestrel.game.state; return { mode: window.kestrel.mode, kmh: Math.round(s.airspeed * 3.6), alt: Math.round(s.position.y), agl: Math.round(s.agl), onGround: s.onGround, gear: s.gearDown, throttle: +s.throttle.toFixed(2), crashed: s.crashed, reason: s.crashReason, heading: Math.round(s.heading), fuel: +s.fuel.toFixed(1), status: window.kestrel.game.mission ? window.kestrel.game.mission.status() : [] }; })()`);
+  const s = await page.evaluate(`(() => { const s = window.kestrel.game.state; return { mode: window.kestrel.mode, kmh: Math.round(s.airspeed * 3.6), alt: Math.round(s.position.y), agl: Math.round(s.agl), onGround: s.onGround, gear: s.gearDown, throttle: +s.throttle.toFixed(2), crashed: s.crashed, reason: s.crashReason, heading: Math.round(s.heading), fuel: +s.fuel.toFixed(1), status: window.kestrel.game.mission ? [window.kestrel.game.mission.progress(), ...window.kestrel.game.mission.objectives().map((o) => (o.done ? '[x] ' : '[ ] ') + o.text)] : [] }; })()`);
   console.log(label.padEnd(16), JSON.stringify(s));
   writeFileSync(join(out, `smoke-${label}.jpg`), await page.screenshot(70));
   return s;
@@ -20,7 +20,12 @@ try {
   await page.send('Page.navigate', { url: page.base });
   if (!(await page.waitFor("window.kestrel && window.kestrel.mode === 'title'", 90000))) throw new Error('title screen never appeared');
   await report('title');
+  // Brief another contract first (the chart redraws), then fly Ridge Run from its card.
+  await page.evaluate("document.querySelector('[data-mission=\"island-mail\"]').click()");
+  await sleep(300);
   await page.evaluate("document.querySelector('[data-mission=\"ridge-run\"]').click()");
+  await sleep(300);
+  await page.evaluate("document.querySelector('[data-mission=\"ridge-run\"] .fly').click()");
   await sleep(500);
   await report('lined-up');
   // Headless Chrome renders in software, so game time runs slower than the wall clock: wait on

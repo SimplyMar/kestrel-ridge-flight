@@ -19,6 +19,7 @@ const ACTIONS = {
   KeyP: 'pause',
   Escape: 'pause',
   KeyM: 'mute',
+  KeyT: 'smoke',
   Enter: 'confirm',
 };
 

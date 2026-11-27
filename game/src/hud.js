@@ -1,138 +1,124 @@
-// The head-up display drawn over the 3D view: heading tape, airspeed and altitude tapes, a pitch
-// ladder with flight-path marker, the mission card, a heading-up minimap, the pointer to the next
-// objective, warnings (stall, pull up, low fuel, gear) and short radio-style messages.
-import { AIRCRAFT, COLORS, KMH } from './config.js';
+// The head-up display, in Kestrel Air Service's brass-and-navy livery: heading, airspeed and
+// altitude tapes, a pitch ladder with flight-path marker, the contract card with its objective
+// checklist and clock, radio calls from dispatch and clients, a heading-up minimap of the islands,
+// the pointer to the next objective, the K-2 systems panel and warnings (stall, pull up, low fuel,
+// gear, damage).
+import { AIRCRAFT, KMH } from './config.js';
 import { drawInstrumentPanel } from './instruments.js';
 import { AIRFIELDS, BEACONS } from './places.js';
 
-const GREEN = COLORS.hudGreen;
-const AMBER = COLORS.hudAmber;
-const RED = COLORS.hudRed;
+const CREAM = '#f4ead3';
+const AMBER = '#ffb347';
+const GOOD = '#8ff0c4';
+const RED = '#ff5a4d';
+const PANEL = 'rgba(9, 20, 32, 0.8)';
+const EDGE = 'rgba(255, 179, 71, 0.65)';
+const SERIF = 'Georgia, "Times New Roman", serif';
+const MONO = 'ui-monospace, "Cascadia Mono", Consolas, monospace';
+const SANS = 'system-ui, "Segoe UI", sans-serif';
 
-/** Paint the archipelago once into a small canvas for the minimap. */
-function paintMinimap(field) {
-  const size = 256;
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = size;
+export function createHud(canvas, field, islands) {
   const ctx = canvas.getContext('2d');
-  const image = ctx.createImageData(size, size);
-  for (let row = 0; row < size; row += 1) {
-    for (let column = 0; column < size; column += 1) {
-      const x = -field.half + ((column + 0.5) / size) * field.size;
-      const z = -field.half + ((row + 0.5) / size) * field.size;
-      const h = field.heightAt(x, z);
-      const offset = (row * size + column) * 4;
-      let r;
-      let g;
-      let b;
-      if (h <= 0) [r, g, b] = h > -6 ? [52, 150, 160] : [22, 70, 100];
-      else if (h < 6) [r, g, b] = [214, 200, 140];
-      else if (h > 600) [r, g, b] = [235, 238, 240];
-      else {
-        const t = Math.min(1, h / 600);
-        [r, g, b] = [80 + t * 70, 140 - t * 20, 60 + t * 50];
-      }
-      image.data[offset] = r;
-      image.data[offset + 1] = g;
-      image.data[offset + 2] = b;
-      image.data[offset + 3] = 255;
-    }
-  }
-  ctx.putImageData(image, 0, 0);
-  return canvas;
-}
-
-export function createHud(canvas, field) {
-  const ctx = canvas.getContext('2d');
-  const minimap = paintMinimap(field);
+  const minimap = islands;
   const messages = [];
 
-  /** Queue a short message in the middle of the screen (radio call, checkpoint, warning). */
-  function say(text, colour = GREEN, seconds = 3) {
+  /** Queue a short centre-screen message (gate cleared, touchdown grade, warnings). */
+  function say(text, colour = GOOD, seconds = 3) {
     messages.push({ text, colour, until: performance.now() / 1000 + seconds, born: performance.now() / 1000 });
     if (messages.length > 3) messages.shift();
   }
 
-  function text(value, x, y, colour = GREEN, size = 14, align = 'left', weight = 600) {
-    ctx.font = `${weight} ${size}px ui-monospace, "Cascadia Mono", Menlo, monospace`;
+  function text(value, x, y, colour = CREAM, size = 14, align = 'left', weight = 600, family = MONO) {
+    ctx.font = `${weight} ${size}px ${family}`;
     ctx.textAlign = align;
     ctx.fillStyle = colour;
     ctx.fillText(value, x, y);
   }
 
-  function headingTape(width, heading) {
-    const cx = width / 2;
-    const y = 34;
-    const spread = 260;
+  /** A navy panel with a brass edge and optional amber title strip. */
+  function panel(x, y, w, h, title) {
     ctx.save();
-    ctx.strokeStyle = GREEN;
-    ctx.fillStyle = GREEN;
+    ctx.fillStyle = PANEL;
+    ctx.strokeStyle = EDGE;
     ctx.lineWidth = 1.5;
     ctx.beginPath();
-    ctx.rect(cx - spread, y - 18, spread * 2, 34);
+    ctx.roundRect(x, y, w, h, 7);
+    ctx.fill();
+    ctx.stroke();
+    if (title) {
+      ctx.fillStyle = 'rgba(255,179,71,0.92)';
+      ctx.beginPath();
+      ctx.roundRect(x, y, w, 26, [7, 7, 0, 0]);
+      ctx.fill();
+      text(title, x + 12, y + 18, '#1b1408', 12, 'left', 800, SANS);
+    }
+    ctx.restore();
+  }
+
+  function headingTape(width, heading) {
+    const cx = width / 2;
+    const y = 40;
+    const spread = 250;
+    ctx.save();
+    ctx.fillStyle = 'rgba(9,20,32,0.55)';
+    ctx.fillRect(cx - spread, y - 20, spread * 2, 34);
+    ctx.beginPath();
+    ctx.rect(cx - spread, y - 20, spread * 2, 34);
     ctx.clip();
+    ctx.strokeStyle = CREAM;
+    ctx.lineWidth = 1.5;
     for (let degrees = Math.floor(heading / 5) * 5 - 60; degrees <= heading + 60; degrees += 5) {
       const x = cx + (degrees - heading) * (spread / 55);
       const major = degrees % 10 === 0;
       ctx.beginPath();
       ctx.moveTo(x, y + 14);
-      ctx.lineTo(x, y + (major ? 4 : 9));
+      ctx.lineTo(x, y + (major ? 3 : 8));
       ctx.stroke();
       if (degrees % 30 === 0) {
         const value = ((degrees % 360) + 360) % 360;
         const label = { 0: 'N', 90: 'E', 180: 'S', 270: 'W' }[value] ?? String(value / 10).padStart(2, '0');
-        text(label, x, y, GREEN, 13, 'center');
+        text(label, x, y - 2, label.length === 1 ? AMBER : CREAM, 13, 'center', 700);
       }
     }
     ctx.restore();
-    ctx.save();
-    ctx.fillStyle = 'rgba(0,20,8,0.75)';
-    ctx.fillRect(cx - 30, y - 34, 60, 22);
-    ctx.strokeStyle = GREEN;
-    ctx.strokeRect(cx - 30, y - 34, 60, 22);
-    text(`${String(Math.round(heading) % 360).padStart(3, '0')}°`, cx, y - 18, GREEN, 15, 'center', 700);
-    ctx.restore();
+    panel(cx - 44, y - 46, 88, 26);
+    text(`HDG ${String(Math.round(heading) % 360).padStart(3, '0')}°`, cx, y - 28, AMBER, 15, 'center', 800);
   }
 
   /** A vertical moving tape with a boxed readout (airspeed on the left, altitude on the right). */
-  function tape(x, y, height, value, step, labelEvery, unit, left, colour, bugs = []) {
+  function tape(x, y, height, value, step, labelEvery, title, left, bugs = []) {
     const pixelsPerUnit = height / (step * 12);
     ctx.save();
-    ctx.fillStyle = 'rgba(0,18,8,0.35)';
-    ctx.fillRect(x - 34, y - height / 2, 68, height);
+    ctx.fillStyle = 'rgba(9,20,32,0.45)';
+    ctx.fillRect(x - 36, y - height / 2, 72, height);
     ctx.beginPath();
-    ctx.rect(x - 34, y - height / 2, 68, height);
+    ctx.rect(x - 36, y - height / 2, 72, height);
     ctx.clip();
-    ctx.strokeStyle = colour;
+    ctx.strokeStyle = CREAM;
     ctx.lineWidth = 1.5;
     const first = Math.floor((value - step * 7) / step) * step;
     for (let mark = first; mark <= value + step * 7; mark += step) {
-      if (mark < 0 && unit !== 'M') continue;
+      if (mark < 0) continue;
       const py = y - (mark - value) * pixelsPerUnit;
-      const edge = left ? x + 34 : x - 34;
+      const edge = left ? x + 36 : x - 36;
       const dir = left ? -1 : 1;
       const major = Math.round(mark / step) % labelEvery === 0;
       ctx.beginPath();
       ctx.moveTo(edge, py);
       ctx.lineTo(edge + dir * (major ? 12 : 6), py);
       ctx.stroke();
-      if (major) text(String(Math.round(mark)), x + (left ? -4 : 4), py + 5, colour, 12, 'center');
+      if (major) text(String(Math.round(mark)), x + (left ? -6 : 6), py + 5, CREAM, 12, 'center');
     }
     for (const bug of bugs) {
       const py = y - (bug.value - value) * pixelsPerUnit;
       ctx.fillStyle = bug.colour;
-      ctx.fillRect(left ? x + 26 : x - 34, py - 2, 8, 4);
+      ctx.fillRect(left ? x + 28 : x - 36, py - 2, 8, 4);
     }
     ctx.restore();
-    ctx.save();
-    ctx.fillStyle = 'rgba(0,16,6,0.9)';
-    ctx.strokeStyle = colour;
-    ctx.lineWidth = 1.5;
-    ctx.fillRect(x - 40, y - 14, 80, 28);
-    ctx.strokeRect(x - 40, y - 14, 80, 28);
-    text(String(Math.round(value)), x + 8, y + 6, colour, 17, 'center', 700);
-    text(unit, x + (left ? -36 : -36), y - 20, colour, 11, 'left');
-    ctx.restore();
+    panel(x - 44, y - 17, 88, 34);
+    text(String(Math.round(value)), x, y + 8, AMBER, 21, 'center', 800);
+    panel(x - 36, y - height / 2 - 26, 72, 22);
+    text(title, x, y - height / 2 - 10, CREAM, 11, 'center', 800, SANS);
   }
 
   /** Pitch ladder and flight-path marker, centred on the screen's boresight. */
@@ -142,8 +128,7 @@ export function createHud(canvas, field) {
     ctx.save();
     ctx.translate(cx, cy);
     ctx.rotate(-state.bank);
-    ctx.strokeStyle = 'rgba(157,255,176,0.75)';
-    ctx.fillStyle = 'rgba(157,255,176,0.75)';
+    ctx.strokeStyle = 'rgba(244,234,211,0.7)';
     ctx.lineWidth = 1.5;
     for (let degrees = -30; degrees <= 30; degrees += 10) {
       const py = (state.pitch - degrees / 57.3) * focal;
@@ -157,18 +142,17 @@ export function createHud(canvas, field) {
       ctx.lineTo(half, py);
       ctx.stroke();
       if (degrees !== 0) {
-        text(String(degrees), -half - 6, py + 4, 'rgba(157,255,176,0.8)', 11, 'right');
-        text(String(degrees), half + 6, py + 4, 'rgba(157,255,176,0.8)', 11, 'left');
+        text(String(degrees), -half - 6, py + 4, 'rgba(244,234,211,0.8)', 11, 'right');
+        text(String(degrees), half + 6, py + 4, 'rgba(244,234,211,0.8)', 11, 'left');
       }
     }
     ctx.restore();
-    // Flight-path marker: where the aircraft is actually going.
     const speed = Math.max(1, state.velocity.length());
     const pathPitch = Math.asin(Math.max(-1, Math.min(1, state.velocity.y / speed)));
     const offset = (state.pitch - pathPitch) * focal;
     ctx.save();
     ctx.translate(cx + Math.sin(state.bank) * offset, cy + Math.cos(state.bank) * offset);
-    ctx.strokeStyle = GREEN;
+    ctx.strokeStyle = GOOD;
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.arc(0, 0, 8, 0, Math.PI * 2);
@@ -182,11 +166,11 @@ export function createHud(canvas, field) {
     ctx.restore();
   }
 
-  /** Round heading-up map of the islands with airstrips, beacons, the objective and the aircraft. */
+  /** Round heading-up map of the islands with airstrips, masts, the objective and the aircraft. */
   function drawMinimap(width, state, mission) {
-    const radius = 92;
-    const cx = width - radius - 22;
-    const cy = radius + 64;
+    const radius = 88;
+    const cx = width - radius - 24;
+    const cy = radius + 30;
     const range = 5200;
     const scale = radius / range;
     ctx.save();
@@ -198,28 +182,31 @@ export function createHud(canvas, field) {
     ctx.translate(cx, cy);
     ctx.rotate((-state.heading * Math.PI) / 180);
     const mapScale = (field.size / minimap.width) * scale;
-    ctx.globalAlpha = 0.9;
-    ctx.drawImage(
-      minimap,
-      (-field.half - state.position.x) * scale,
-      (-field.half - state.position.z) * scale,
-      minimap.width * mapScale,
-      minimap.height * mapScale,
-    );
-    ctx.globalAlpha = 1;
+    ctx.drawImage(minimap, (-field.half - state.position.x) * scale, (-field.half - state.position.z) * scale, minimap.width * mapScale, minimap.height * mapScale);
     for (const airfield of AIRFIELDS) {
-      const ax = (airfield.x - state.position.x) * scale;
-      const az = (airfield.z - state.position.z) * scale;
       ctx.save();
-      ctx.translate(ax, az);
+      ctx.translate((airfield.x - state.position.x) * scale, (airfield.z - state.position.z) * scale);
       ctx.rotate((airfield.heading * Math.PI) / 180);
-      ctx.fillStyle = '#f5f5f5';
+      ctx.fillStyle = '#ffffff';
       ctx.fillRect(-2, (-airfield.length / 2) * scale, 4, airfield.length * scale);
       ctx.restore();
     }
     for (const beacon of BEACONS) {
       ctx.fillStyle = '#ff5a40';
       ctx.fillRect((beacon.x - state.position.x) * scale - 2.5, (beacon.z - state.position.z) * scale - 2.5, 5, 5);
+    }
+    if (mission && mission.rings) {
+      ctx.strokeStyle = 'rgba(255,179,71,0.7)';
+      ctx.setLineDash([3, 4]);
+      ctx.beginPath();
+      mission.rings.forEach((ring, index) => {
+        const rx = (ring.x - state.position.x) * scale;
+        const rz = (ring.z - state.position.z) * scale;
+        if (index === 0) ctx.moveTo(rx, rz);
+        else ctx.lineTo(rx, rz);
+      });
+      ctx.stroke();
+      ctx.setLineDash([]);
     }
     if (mission && mission.target) {
       const tx = (mission.target.x - state.position.x) * scale;
@@ -229,17 +216,11 @@ export function createHud(canvas, field) {
       ctx.beginPath();
       ctx.arc(tx, tz, 6, 0, Math.PI * 2);
       ctx.stroke();
-      ctx.setLineDash([4, 4]);
-      ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.lineTo(tx, tz);
-      ctx.stroke();
-      ctx.setLineDash([]);
     }
     ctx.restore();
     ctx.save();
-    ctx.strokeStyle = 'rgba(157,255,176,0.8)';
-    ctx.lineWidth = 2;
+    ctx.strokeStyle = AMBER;
+    ctx.lineWidth = 2.5;
     ctx.beginPath();
     ctx.arc(cx, cy, radius, 0, Math.PI * 2);
     ctx.stroke();
@@ -256,26 +237,58 @@ export function createHud(canvas, field) {
     ctx.restore();
   }
 
-  /** The mission card: name, goal, progress and clock. */
-  function missionCard(mission) {
+  /** The contract card: title and clock, client, the objective checklist. */
+  function contractCard(mission) {
     if (!mission) return;
-    const lines = mission.status();
-    const width = 330;
-    const height = 34 + lines.length * 19;
+    const objectives = mission.objectives();
+    const width = 340;
+    const height = 74 + objectives.length * 21;
+    panel(18, 16, width, height);
     ctx.save();
-    ctx.fillStyle = 'rgba(6,16,24,0.68)';
-    ctx.strokeStyle = 'rgba(255,195,90,0.55)';
-    ctx.lineWidth = 1.5;
+    ctx.fillStyle = 'rgba(255,179,71,0.92)';
     ctx.beginPath();
-    ctx.roundRect(18, 18, width, height, 8);
+    ctx.roundRect(18, 16, width, 32, [7, 7, 0, 0]);
     ctx.fill();
-    ctx.stroke();
-    text(mission.title.toUpperCase(), 32, 42, AMBER, 15, 'left', 800);
-    lines.forEach((line, index) => text(line, 32, 64 + index * 19, '#e8f4ea', 13, 'left', 500));
+    text(mission.title.toUpperCase(), 30, 39, '#1b1408', 19, 'left', 700, SERIF);
+    text(mission.progress(), 18 + width - 12, 38, '#1b1408', 13, 'right', 800);
+    text(mission.definition.client, 30, 66, 'rgba(244,234,211,0.8)', 13, 'left', 500, SERIF);
+    objectives.forEach((objective, index) => {
+      const y = 92 + index * 21;
+      ctx.strokeStyle = objective.done ? GOOD : CREAM;
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(30, y - 11, 12, 12);
+      if (objective.done) {
+        ctx.beginPath();
+        ctx.moveTo(32, y - 5);
+        ctx.lineTo(36, y - 1);
+        ctx.lineTo(42, y - 11);
+        ctx.stroke();
+      }
+      text(objective.text, 50, y, objective.done ? GOOD : CREAM, 13, 'left', 600, SANS);
+    });
     ctx.restore();
   }
 
-  /** Pointer to the objective: a bracket on it when on screen, an edge arrow when not. */
+  /** The latest radio call: who is speaking and what they said. */
+  function radioPanel(width, height, mission, cockpit) {
+    if (!mission || !mission.radio) return;
+    const call = mission.radio;
+    ctx.font = `500 15px ${SERIF}`;
+    const w = Math.min(560, Math.max(300, ctx.measureText(call.text).width + 40));
+    const x = cockpit ? width / 2 - w / 2 : 18;
+    const y = cockpit ? 86 : height - 210;
+    panel(x, y, w, 58);
+    ctx.save();
+    ctx.fillStyle = AMBER;
+    ctx.beginPath();
+    ctx.roundRect(x + 12, y - 10, ctx.measureText(call.from).width * 0.82 + 40, 20, 4);
+    ctx.fill();
+    text(`📻 ${call.from}`, x + 20, y + 5, '#1b1408', 11, 'left', 800, SANS);
+    text(`“${call.text}”`, x + 16, y + 38, CREAM, 15, 'left', 500, SERIF);
+    ctx.restore();
+  }
+
+  /** Pointer to the objective: brackets on it when on screen, an edge arrow when not. */
   function objectivePointer(width, height, state, mission, project) {
     if (!mission || !mission.target) return;
     const target = mission.target;
@@ -286,22 +299,20 @@ export function createHud(canvas, field) {
     ctx.strokeStyle = AMBER;
     ctx.lineWidth = 2.5;
     if (screen.visible && screen.x > 40 && screen.x < width - 40 && screen.y > 40 && screen.y < height - 40) {
-      const s = 18;
-      ctx.beginPath();
-      ctx.moveTo(screen.x - s, screen.y - s + 7);
-      ctx.lineTo(screen.x - s, screen.y - s);
-      ctx.lineTo(screen.x - s + 7, screen.y - s);
-      ctx.moveTo(screen.x + s - 7, screen.y - s);
-      ctx.lineTo(screen.x + s, screen.y - s);
-      ctx.lineTo(screen.x + s, screen.y - s + 7);
-      ctx.moveTo(screen.x + s, screen.y + s - 7);
-      ctx.lineTo(screen.x + s, screen.y + s);
-      ctx.lineTo(screen.x + s - 7, screen.y + s);
-      ctx.moveTo(screen.x - s + 7, screen.y + s);
-      ctx.lineTo(screen.x - s, screen.y + s);
-      ctx.lineTo(screen.x - s, screen.y + s - 7);
-      ctx.stroke();
-      text(`${target.label ?? ''} ${label}`.trim(), screen.x, screen.y - s - 8, AMBER, 13, 'center', 700);
+      const s = 16;
+      for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+        ctx.beginPath();
+        ctx.moveTo(screen.x + sx * s, screen.y + sy * (s - 7));
+        ctx.lineTo(screen.x + sx * s, screen.y + sy * s);
+        ctx.lineTo(screen.x + sx * (s - 7), screen.y + sy * s);
+        ctx.stroke();
+      }
+      const caption = `${target.label ?? ''} · ${label}`;
+      ctx.font = `800 13px ${MONO}`;
+      const w = ctx.measureText(caption).width + 14;
+      ctx.fillStyle = 'rgba(9,20,32,0.75)';
+      ctx.fillRect(screen.x - w / 2, screen.y + s + 6, w, 20);
+      text(caption, screen.x, screen.y + s + 21, AMBER, 13, 'center', 800);
     } else {
       let dx = screen.x - width / 2;
       let dy = screen.y - height / 2;
@@ -323,7 +334,7 @@ export function createHud(canvas, field) {
       ctx.closePath();
       ctx.fill();
       ctx.rotate(-angle);
-      text(label, 0, 28, AMBER, 12, 'center', 700);
+      text(`${target.label ?? ''} ${label}`, 0, 28, AMBER, 12, 'center', 800);
     }
     ctx.restore();
   }
@@ -331,48 +342,49 @@ export function createHud(canvas, field) {
   /** Flashing warnings in priority order. */
   function warnings(width, height, state, time) {
     const list = [];
-    const sinkingLow = state.agl < 120 && state.verticalSpeed < -6 && !state.onGround;
     if (state.stalled) list.push(['STALL', RED]);
-    if (sinkingLow) list.push(['PULL UP', RED]);
-    if (state.fuel <= 0) list.push(['ENGINE OUT · NO FUEL', RED]);
-    else if (state.fuel < AIRCRAFT.fuelCapacity * 0.15) list.push(['LOW FUEL', AMBER]);
+    if (state.agl < 120 && state.verticalSpeed < -6 && !state.onGround) list.push(['PULL UP', RED]);
+    if (state.fuel <= 0 && !state.onGround) list.push(['ENGINE OUT · GLIDE', RED]);
+    else if (state.fuel > 0 && state.fuel < AIRCRAFT.fuelCapacity * 0.08) list.push(['LOW FUEL', AMBER]);
     if (!state.gearDown && state.agl < 60 && state.airspeed < 45 && state.verticalSpeed < 0 && !state.onGround) list.push(['GEAR UP', AMBER]);
     if (state.damage > 0.5) list.push([`DAMAGE ${Math.round(state.damage * 100)}%`, RED]);
     if (state.airspeed > AIRCRAFT.neverExceed) list.push(['OVERSPEED', RED]);
     const on = Math.floor(time * 3) % 2 === 0;
     list.slice(0, 3).forEach(([label, colour], index) => {
       if (!on && colour === RED) return;
-      ctx.save();
-      ctx.font = '800 22px ui-monospace, monospace';
+      ctx.font = `800 22px ${MONO}`;
       const w = ctx.measureText(label).width + 28;
-      const x = width / 2 - w / 2;
       const y = height * 0.2 + index * 38;
+      ctx.save();
       ctx.fillStyle = 'rgba(30,0,0,0.6)';
-      ctx.fillRect(x, y - 24, w, 32);
+      ctx.fillRect(width / 2 - w / 2, y - 24, w, 32);
       ctx.strokeStyle = colour;
       ctx.lineWidth = 2;
-      ctx.strokeRect(x, y - 24, w, 32);
-      text(label, width / 2, y, colour, 22, 'center', 800);
+      ctx.strokeRect(width / 2 - w / 2, y - 24, w, 32);
       ctx.restore();
+      text(label, width / 2, y, colour, 22, 'center', 800);
     });
   }
 
-  /** Throttle, flaps, gear, fuel and damage readouts beside the speed tape. */
-  function systemsStrip(height, state) {
-    const x = 26;
-    const y = height * 0.45 + 150;
-    const rows = [
-      ['THR', `${Math.round(state.throttle * 100)}%`, GREEN],
-      ['FLAP', `${Math.round(state.flaps * 30)}°`, state.flaps > 0 ? AMBER : GREEN],
-      ['GEAR', state.gearPosition > 0.98 ? 'DOWN' : state.gearPosition < 0.02 ? 'UP' : 'MOVING', state.gearDown ? GREEN : AMBER],
-      ['FUEL', `${state.fuel.toFixed(0)} L`, state.fuel < AIRCRAFT.fuelCapacity * 0.15 ? RED : GREEN],
-      ['DMG', `${Math.round(state.damage * 100)}%`, state.damage > 0.5 ? RED : state.damage > 0.2 ? AMBER : GREEN],
-      ['G', state.gLoad.toFixed(1), Math.abs(state.gLoad) > 4.5 ? AMBER : GREEN],
-    ];
-    rows.forEach(([label, value, colour], index) => {
-      text(label, x, y + index * 18, 'rgba(157,255,176,0.7)', 12);
-      text(value, x + 50, y + index * 18, colour, 13, 'left', 700);
-    });
+  /** Throttle, fuel, damage bars plus flaps, gear and g, in a small panel. */
+  function systemsPanel(height, state) {
+    const x = 18;
+    const y = height - 140;
+    panel(x, y, 196, 122, 'K-2 SYSTEMS');
+    const bar = (row, label, fraction, colour, value) => {
+      const by = y + 44 + row * 19;
+      text(label, x + 12, by, 'rgba(244,234,211,0.75)', 11, 'left', 700, SANS);
+      ctx.fillStyle = 'rgba(255,255,255,0.12)';
+      ctx.fillRect(x + 56, by - 9, 90, 9);
+      ctx.fillStyle = colour;
+      ctx.fillRect(x + 56, by - 9, 90 * Math.max(0, Math.min(1, fraction)), 9);
+      text(value, x + 184, by, CREAM, 11, 'right', 700);
+    };
+    bar(0, 'THR', state.throttle, AMBER, `${Math.round(state.throttle * 100)}%`);
+    bar(1, 'FUEL', state.fuel / AIRCRAFT.fuelCapacity, state.fuel < AIRCRAFT.fuelCapacity * 0.15 ? RED : GOOD, `${state.fuel.toFixed(0)}L`);
+    bar(2, 'DMG', state.damage, state.damage > 0.5 ? RED : AMBER, `${Math.round(state.damage * 100)}%`);
+    const gear = state.gearPosition > 0.98 ? 'DOWN' : state.gearPosition < 0.02 ? 'UP' : 'MOVING';
+    text(`GEAR ${gear}  FLAP ${Math.round(state.flaps * 30)}°  ${state.gLoad.toFixed(1)}g`, x + 12, y + 110, state.gearDown ? GOOD : AMBER, 11, 'left', 700);
   }
 
   return {
@@ -383,41 +395,38 @@ export function createHud(canvas, field) {
       const height = canvas.height;
       ctx.clearRect(0, 0, width, height);
       const cockpit = view === 'cockpit';
-      const tapeHeight = Math.min(300, height * 0.42);
+      const tapeHeight = Math.min(280, height * 0.38);
       const tapeY = height * 0.45;
       if (cockpit) pitchLadder(width, height, state, focal);
       headingTape(width, state.heading);
-      tape(width / 2 - Math.min(380, width * 0.3), tapeY, tapeHeight, state.airspeed * KMH, 10, 2, 'KM/H', true, GREEN, [
-        { value: 95, colour: AMBER },
-      ]);
-      tape(width / 2 + Math.min(380, width * 0.3), tapeY, tapeHeight, state.position.y, 20, 5, 'M', false, GREEN);
-      const vsX = width / 2 + Math.min(380, width * 0.3);
-      text(`VS ${state.verticalSpeed >= 0 ? '+' : ''}${state.verticalSpeed.toFixed(1)}`, vsX, tapeY + tapeHeight / 2 + 20, GREEN, 13, 'center', 700);
-      text(`AGL ${Math.max(0, Math.round(state.agl))}`, vsX, tapeY + tapeHeight / 2 + 38, state.agl < 60 ? AMBER : GREEN, 13, 'center', 700);
-      systemsStrip(height, state);
-      missionCard(mission);
+      const spread = Math.min(360, width * 0.28);
+      tape(width / 2 - spread, tapeY, tapeHeight, state.airspeed * KMH, 10, 2, 'SPD KM/H', true, [{ value: 95, colour: AMBER }]);
+      tape(width / 2 + spread, tapeY, tapeHeight, state.position.y, 20, 5, 'ALT M', false);
+      text(`VS ${state.verticalSpeed >= 0 ? '+' : ''}${state.verticalSpeed.toFixed(1)}`, width / 2 + spread, tapeY + tapeHeight / 2 + 20, CREAM, 13, 'center', 700);
+      text(`AGL ${Math.max(0, Math.round(state.agl))}`, width / 2 + spread, tapeY + tapeHeight / 2 + 38, state.agl < 60 ? AMBER : CREAM, 13, 'center', 700);
+      contractCard(mission);
       drawMinimap(width, state, mission);
       objectivePointer(width, height, state, mission, project);
       warnings(width, height, state, time);
+      if (!cockpit) systemsPanel(height, state);
+      radioPanel(width, height, mission, cockpit);
       drawInstrumentPanel(ctx, width, height, state, cockpit);
       const now = performance.now() / 1000;
       const live = messages.filter((message) => message.until > now);
-      // Radio calls sit low in the chase view and high in the cockpit, clear of the runway ahead.
       const messageY = cockpit ? height * 0.31 : height * 0.62;
       live.forEach((message, index) => {
-        const age = now - message.born;
         ctx.save();
-        ctx.globalAlpha = Math.min(1, (message.until - now) * 2, age * 6);
-        ctx.font = '700 18px system-ui, sans-serif';
+        ctx.globalAlpha = Math.min(1, (message.until - now) * 2, (now - message.born) * 6);
+        ctx.font = `700 18px ${SANS}`;
         const w = ctx.measureText(message.text).width + 36;
-        ctx.fillStyle = 'rgba(5,14,22,0.7)';
+        ctx.fillStyle = 'rgba(9,20,32,0.75)';
         ctx.fillRect(width / 2 - w / 2, messageY + index * 34 - 23, w, 31);
-        text(message.text, width / 2, messageY + index * 34, message.colour, 18, 'center', 700);
+        text(message.text, width / 2, messageY + index * 34, message.colour, 18, 'center', 700, SANS);
         ctx.restore();
       });
     },
     /** Show a fixed message regardless of the clock (used for staged screenshots). */
-    pin(textValue, colour = GREEN) {
+    pin(textValue, colour = GOOD) {
       messages.length = 0;
       messages.push({ text: textValue, colour, until: Infinity, born: -Infinity });
     },

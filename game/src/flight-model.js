@@ -129,7 +129,7 @@ function touchDown(state, field, events) {
   const airfield = runwayAt(state.position.x, state.position.z);
   const local = airfield ? runwayLocal(airfield, state.position.x, state.position.z) : null;
   if (sink > LANDING.firmSink) state.damage = Math.min(1, state.damage + (sink - LANDING.firmSink) * 0.12);
-  if (!airfield) state.damage = Math.min(1, state.damage + 0.08);
+  if (!airfield && !AIRCRAFT.roughFieldSafe) state.damage = Math.min(1, state.damage + 0.08);
   state.onGround = true;
   state.lastTouchdown = {
     sink,
@@ -181,7 +181,7 @@ function stepOnGround(state, controls, field, wind, dt, events) {
   state.airspeed = airspeed;
   state.alpha = pitch;
   state.stalled = false;
-  if (surface !== 'runway' && speed > 18) state.damage = Math.min(1, state.damage + 0.004 * dt * speed);
+  if (surface !== 'runway' && speed > 18 && !AIRCRAFT.roughFieldSafe) state.damage = Math.min(1, state.damage + 0.004 * dt * speed);
 
   if (lift > weight * 1.02 && pitch > 0.04) {
     state.onGround = false;
